@@ -1,5 +1,5 @@
 """
-WebSocket views (for any HTTP endpoints if needed)
+WebSocket views
 """
 from django.http import JsonResponse
 from django.views.decorators.http import require_http_methods

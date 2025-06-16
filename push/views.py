@@ -1,5 +1,5 @@
 """
-Views for Firebase push notifications - CLEANED VERSION
+Views for Firebase push notifications
 """
 import json
 import time

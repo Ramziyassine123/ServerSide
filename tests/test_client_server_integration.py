@@ -1,6 +1,5 @@
 """
-Client-Server Integration Tests - Full stack testing through both Django projects
-Tests the complete flow: Client UI → my_alert_app → ServerSide → Client UI
+Client-Server Integration Tests
 """
 import unittest
 import time

@@ -1,5 +1,5 @@
 """
-Dual Technology Integration Tests - Testing combinations of two alert technologies
+Dual Technology Integration Tests
 """
 import unittest
 import time

@@ -1,19 +1,16 @@
 """
-Long Polling Core Tests - Comprehensive testing of HTTP Long Polling alert delivery
+Long Polling Core Tests
 """
 import unittest
 import time
 import json
-import threading
-from typing import List, Dict, Any
 import requests
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
 from test_config import SERVER_CONFIG, TEST_CONFIG, TEST_DATA_MANAGER
 from test_utils import (
-    LongPollingTestClient, TestMetrics, TestValidator, TestReporter,
-    ConcurrentTestExecutor, NetworkSimulator, create_test_token,
-    measure_function_execution, wait_for_condition
+    LongPollingTestClient, TestValidator, TestReporter,
+    ConcurrentTestExecutor, NetworkSimulator
 )
 
 

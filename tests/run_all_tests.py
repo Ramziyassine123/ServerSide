@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """
-Master Test Runner - Comprehensive Alert System Testing Suite
-Orchestrates all test categories with configuration options and detailed reporting
+Master Test Runner
 """
 
 import sys

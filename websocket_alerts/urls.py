@@ -1,5 +1,5 @@
 """
-URL patterns for WebSocket alerts (HTTP endpoints)
+URL patterns for WebSocket alerts
 """
 from django.urls import path
 from . import views

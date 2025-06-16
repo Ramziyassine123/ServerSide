@@ -1,5 +1,5 @@
 """
-WebSocket Core Tests - Comprehensive testing of WebSocket alert delivery
+WebSocket Core Tests
 """
 import unittest
 import time

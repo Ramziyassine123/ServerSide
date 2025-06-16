@@ -1,5 +1,5 @@
 """
-WebSocket consumers for real-time alert delivery - CLEANED VERSION
+WebSocket consumers for real-time alert delivery
 """
 import json
 import asyncio
@@ -10,11 +10,12 @@ import logging
 
 logger = logging.getLogger(__name__)
 
+
 class AlertConsumer(AsyncWebsocketConsumer):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.sending_alerts = False  # Flag to prevent duplicate sending
-        self.alert_task = None       # Store the task reference
+        self.alert_task = None  # Store the task reference
 
     async def connect(self):
         """Handle WebSocket connection"""
@@ -96,20 +97,20 @@ class AlertConsumer(AsyncWebsocketConsumer):
                 try:
                     await self.send(text_data=json.dumps({
                         'type': 'alert',
-                        'title': alert.get('title', f'Alert {i+1}'),
+                        'title': alert.get('title', f'Alert {i + 1}'),
                         'message': alert.get('message', 'Alert message'),
                         'sequence': i + 1,
                         'total': len(alerts),
                         'alert_id': f"ws_{self.channel_name}_{i}"  # Unique ID
                     }))
 
-                    logger.info(f"Sent alert {i+1}/{len(alerts)} to {self.channel_name}")
+                    logger.info(f"Sent alert {i + 1}/{len(alerts)} to {self.channel_name}")
 
                     # Wait 3 seconds before sending next alert
                     await asyncio.sleep(3)
 
                 except Exception as e:
-                    logger.error(f"Error sending alert {i+1}: {e}")
+                    logger.error(f"Error sending alert {i + 1}: {e}")
 
             # Mark as completed
             self.sending_alerts = False

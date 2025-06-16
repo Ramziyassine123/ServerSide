@@ -1,19 +1,16 @@
 """
-Firebase Push Notification Core Tests - Comprehensive testing of Firebase push notifications
+Firebase Push Notification Core Tests
 """
+
 import unittest
 import time
 import json
-import threading
-from typing import List, Dict, Any
 import requests
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
 from test_config import SERVER_CONFIG, TEST_CONFIG, TEST_DATA_MANAGER
 from test_utils import (
-    FirebaseTestClient, TestMetrics, TestValidator, TestReporter,
-    NetworkSimulator, create_test_token,
-    measure_function_execution, wait_for_condition
+    FirebaseTestClient, NetworkSimulator, create_test_token
 )
 
 

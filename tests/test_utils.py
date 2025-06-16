@@ -1,19 +1,18 @@
 """
-Test Utilities - Shared utilities and helper functions for alert system testing
+Test Utilities
 """
-import time
 import json
-import statistics
-import uuid
 import logging
-from datetime import datetime, timedelta
-from typing import Dict, List, Any, Optional, Callable, Tuple
-from dataclasses import dataclass, field
+import statistics
+import time
+import uuid
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from dataclasses import dataclass, field
+from datetime import datetime
+from typing import Dict, List, Any, Optional, Callable, Tuple
 
-import self as self
-import websocket
 import requests
+import websocket
 
 # Configure logging
 logging.basicConfig(level=logging.INFO)
