@@ -1,0 +1,40 @@
+{
+  "alerts": [
+    {
+      "title": "Emergency Alert",
+      "message": "This is an emergency alert requiring immediate attention."
+    },
+    {
+      "title": "Weather Warning",
+      "message": "Severe weather conditions expected in your area."
+    },
+    {
+      "title": "System Maintenance",
+      "message": "Scheduled system maintenance will begin in 30 minutes."
+    },
+    {
+      "title": "Security Notice",
+      "message": "Please update your password for enhanced security."
+    },
+    {
+      "title": "Traffic Update",
+      "message": "Heavy traffic reported on main routes. Consider alternate paths."
+    },
+    {
+      "title": "Bomb Notice",
+      "message": "Bomb Alert, please evacuate."
+    },
+    {
+      "title": "Night Routine Alert",
+      "message": "Time to do your night routine."
+    },
+    {
+      "title": "Hello",
+      "message": "Goodbye."
+    },
+    {
+      "title": "Fire Alert",
+      "message": "This is a fire alert, please evacuate the building."
+    }
+  ]
+}
