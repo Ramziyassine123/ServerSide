@@ -31,7 +31,7 @@ INSTALLED_APPS = [
     'websocket_alerts',
 ]
 
-# MIDDLEWARE - AUTH MIDDLEWARE REMOVED
+# MIDDLEWARE
 MIDDLEWARE = [
     'corsheaders.middleware.CorsMiddleware',
     'django.middleware.security.SecurityMiddleware',
@@ -70,7 +70,7 @@ DATABASES = {
     }
 }
 
-# Password validation - simplified since no authentication
+# Password validation - removed since no authentication
 AUTH_PASSWORD_VALIDATORS = []
 
 # Internationalization
@@ -115,6 +115,20 @@ REST_FRAMEWORK = {
     'DEFAULT_PERMISSION_CLASSES': [
         'rest_framework.permissions.AllowAny',
     ],
+    'DEFAULT_RENDERER_CLASSES': [
+        'rest_framework.renderers.JSONRenderer',
+        'rest_framework.renderers.BrowsableAPIRenderer',
+    ],
+    'DEFAULT_PARSER_CLASSES': [
+        'rest_framework.parsers.JSONParser',
+        'rest_framework.parsers.FormParser',
+        'rest_framework.parsers.MultiPartParser',
+    ],
+    'DEFAULT_PAGINATION_CLASS': 'rest_framework.pagination.PageNumberPagination',
+    'PAGE_SIZE': 20,
+    'DEFAULT_AUTHENTICATION_CLASSES': [],
+    'UNAUTHENTICATED_USER': lambda: None,  # Return None instead of AnonymousUser
+    'UNAUTHENTICATED_TOKEN': None,
 }
 
 # Logging configuration

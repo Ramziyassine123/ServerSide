@@ -53,7 +53,7 @@ class ClientConfig:
 class TestConfig:
     """Main test configuration parameters"""
 
-    use_real_firebase_tokens: bool = True
+    use_real_firebase_tokens: bool = False
     real_firebase_tokens: List[str] = field(default_factory=lambda: [
         "dAIi5KTwhEh3WAJEur1WoF:APA91bFi8m"  # real token
         "-KdDoFBtq0adeLkMp2rcAIvppd6NghIQ1bg7MGvbzgC1LV3dbvVbMNdJHaRTytjTrODR1YLz2l1D9cCmFVTBqMC0Lt06FedKecqV3U63MO8QU", ])

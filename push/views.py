@@ -1,281 +1,191 @@
-"""
-Views for Firebase push notifications
-"""
-import json
-import time
-import threading
-import os
-from django.http import JsonResponse
-from django.views.decorators.csrf import csrf_exempt
-from django.views.decorators.http import require_http_methods
-from django.conf import settings
-from .models import FCMToken, AlertLog
+from rest_framework import viewsets, status
+from rest_framework.decorators import action
+from rest_framework.response import Response
+from rest_framework.permissions import AllowAny
+from rest_framework.decorators import permission_classes
 import logging
+import json
+from .models import FCMToken
+from .serializers import (
+    FCMTokenSerializer,
+    SequentialAlertRequestSerializer,
+    SequentialAlertResponseSerializer,
+    PushStatsSerializer
+)
+from .firebase import send_push_notification_multicast
 
 logger = logging.getLogger(__name__)
 
-# Only import Firebase functions if the service account file exists
-try:
-    if hasattr(settings, 'FIREBASE_SERVICE_ACCOUNT_KEY') and os.path.exists(settings.FIREBASE_SERVICE_ACCOUNT_KEY):
-        from .firebase import send_push_notification_multicast
 
-        FIREBASE_AVAILABLE = True
-    else:
-        FIREBASE_AVAILABLE = False
-        logger.warning("Firebase service account file not found - push notifications disabled")
-except ImportError as e:
-    FIREBASE_AVAILABLE = False
-    logger.warning(f"Firebase import failed: {e}")
+# Added explicit permission decorator to prevent auth issues
+@permission_classes([AllowAny])
+class FCMTokenViewSet(viewsets.ModelViewSet):
+    """ViewSet for FCM token management"""
+    queryset = FCMToken.objects.all()
+    serializer_class = FCMTokenSerializer
+    permission_classes = [AllowAny]
 
+    def perform_authentication(self, request):
+        """Skip authentication completely"""
+        pass
 
-def load_alerts():
-    """Load alerts from JSON file"""
-    try:
-        with open(settings.ALERTS_JSON_FILE, 'r') as file:
-            data = json.load(file)
-            return data.get('alerts', [])
-    except Exception as e:
-        logger.error(f"Error loading alerts: {e}")
-        return []
+    def create(self, request, *args, **kwargs):
+        """Register a new FCM token"""
+        serializer = self.get_serializer(data=request.data)
 
+        if serializer.is_valid():
+            # Check if token already exists
+            token_value = serializer.validated_data['token']
+            existing_token = FCMToken.objects.filter(token=token_value).first()
 
-@csrf_exempt
-@require_http_methods(["POST"])
-def register_token(request):
-    """Register FCM token for push notifications"""
-    try:
-        data = json.loads(request.body)
-        token = data.get('token')
+            if existing_token:
+                # Reactivate existing token
+                existing_token.is_active = True
+                existing_token.save()
 
-        if not token:
-            return JsonResponse({
-                'status': 'error',
-                'message': 'Token is required'
-            }, status=400)
+                return Response({
+                    'message': 'Token reactivated successfully',
+                    'token_id': existing_token.id,
+                    'status': 'reactivated'
+                }, status=status.HTTP_200_OK)
+            else:
+                # Create new token
+                token = serializer.save()
+                logger.info(f"New FCM token registered: {token.id}")
 
-        # Create or get the token
-        fcm_token, created = FCMToken.objects.get_or_create(
-            token=token,
-            defaults={'is_active': True}
-        )
+                return Response({
+                    'message': 'Token registered successfully',
+                    'token_id': token.id,
+                    'status': 'created'
+                }, status=status.HTTP_201_CREATED)
 
-        if not created:
-            # Token already exists, update it to active
-            fcm_token.is_active = True
-            fcm_token.save()
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
-        # After saving new token
-        FCMToken.cleanup_old_tokens()  # Add this line
+    @action(detail=False, methods=['post'])
+    def send_sequential(self, request):
+        """Send sequential alerts to all active tokens"""
+        serializer = SequentialAlertRequestSerializer(data=request.data)
 
-        logger.info(f"FCM token registered: {token[:20]}...")
+        if not serializer.is_valid():
+            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
-        return JsonResponse({
-            'status': 'success',
-            'message': 'Token registered successfully',
-            'token_id': fcm_token.id,
-            'created': created
-        })
+        delay = serializer.validated_data['delay']
 
-    except json.JSONDecodeError:
-        return JsonResponse({
-            'status': 'error',
-            'message': 'Invalid JSON'
-        }, status=400)
-    except Exception as e:
-        logger.error(f"Error registering token: {e}")
-        return JsonResponse({
-            'status': 'error',
-            'message': 'Registration failed'
-        }, status=500)
-
-
-def send_alerts_sequential_worker(delay_seconds):
-    """Worker function to send alerts sequentially"""
-    if not FIREBASE_AVAILABLE:
-        logger.error("Firebase not available - cannot send sequential alerts")
-        return
-
-    alerts = load_alerts()
-    if not alerts:
-        logger.error("No alerts found in JSON file")
-        return
-
-    active_tokens = list(FCMToken.objects.filter(is_active=True).values_list('token', flat=True))
-    if not active_tokens:
-        logger.error("No active tokens found")
-        return
-
-    for i, alert in enumerate(alerts):
         try:
-            title = alert.get('title', f'Alert {i + 1}')
-            message = alert.get('message', 'You have a new alert')
+            # Load alerts from JSON file
+            alerts = self._load_alerts()
+            if not alerts:
+                return Response({
+                    'error': 'No alerts available'
+                }, status=status.HTTP_404_NOT_FOUND)
 
-            # Add sequence information
-            data = {
-                'alert_index': str(i),
-                'sequence_position': str(i + 1),
-                'total_alerts': str(len(alerts))
+            # Get active tokens
+            active_tokens = FCMToken.objects.filter(is_active=True)
+            if not active_tokens.exists():
+                return Response({
+                    'error': 'No active tokens available'
+                }, status=status.HTTP_404_NOT_FOUND)
+
+            # Start sending alerts in background
+            self._send_alerts_background(alerts, active_tokens, delay)
+
+            response_data = {
+                'status': 'started',
+                'message': f'Sequential alerts started for {active_tokens.count()} tokens',
+                'total_alerts': len(alerts),
+                'delay_seconds': delay,
+                'estimated_duration': len(alerts) * delay
             }
 
-            success, response = send_push_notification_multicast(
-                active_tokens,
-                title,
-                message,
-                data
-            )
-
-            if success:
-                AlertLog.objects.create(
-                    alert_title=title,
-                    alert_message=message,
-                    alert_type='push_sequential',
-                    recipient_count=len(active_tokens)
-                )
-                logger.info(f"Sent alert {i + 1}/{len(alerts)}: {title}")
-            else:
-                logger.error(f"Failed to send alert {i + 1}: {response}")
-
-            # Wait before sending next alert (except for the last one)
-            if i < len(alerts) - 1:
-                time.sleep(delay_seconds)
+            response_serializer = SequentialAlertResponseSerializer(response_data)
+            return Response(response_serializer.data, status=status.HTTP_200_OK)
 
         except Exception as e:
-            logger.error(f"Error sending alert {i + 1}: {e}")
+            logger.error(f"Error starting sequential alerts: {e}")
+            return Response({
+                'error': 'Failed to start sequential alerts',
+                'details': str(e)
+            }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
-
-@csrf_exempt
-@require_http_methods(["POST"])
-def send_sequential_alerts(request):
-    """Send alerts sequentially to registered FCM tokens with limited token processing"""
-    try:
-        data = json.loads(request.body)
-        delay = data.get('delay', 3.0)  # Default 3-second delay
-
-        # Validate delay
-        if delay < 0.5:
-            delay = 0.5
-        elif delay > 60:
-            delay = 60
-
-        # LIMIT THE TOKENS BEING PROCESSED - Only use last 10 active tokens
-        all_tokens = FCMToken.objects.filter(is_active=True).order_by('-created_at')[:10]
-
-        if not all_tokens.exists():
-            return JsonResponse({
-                'status': 'no_tokens',
-                'message': 'No valid FCM tokens found',
-                'total_alerts': 0,
-                'delay_seconds': delay
-            })
-
-        # Load alerts from JSON file
+    @action(detail=False, methods=['get'])
+    def stats(self, request):
+        """Get push notification statistics"""
         try:
+            total_tokens = FCMToken.objects.count()
+            active_tokens = FCMToken.objects.filter(is_active=True).count()
+            inactive_tokens = total_tokens - active_tokens
+
+            # Get last notification time
+            last_token = FCMToken.objects.order_by('-created_at').first()
+            last_notification_sent = last_token.created_at if last_token else None
+
+            stats_data = {
+                'total_tokens': total_tokens,
+                'active_tokens': active_tokens,
+                'inactive_tokens': inactive_tokens,
+                'total_notifications_sent': 0,  # to implement tracking if needed
+                'last_notification_sent': last_notification_sent,
+                'server_status': 'operational'
+            }
+
+            serializer = PushStatsSerializer(stats_data)
+            return Response(serializer.data, status=status.HTTP_200_OK)
+
+        except Exception as e:
+            logger.error(f"Error getting stats: {e}")
+            return Response({
+                'error': 'Failed to get statistics',
+                'details': str(e)
+            }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+    def _load_alerts(self):
+        """Load alerts from JSON file"""
+        try:
+            from django.conf import settings
             with open(settings.ALERTS_JSON_FILE, 'r') as file:
                 data = json.load(file)
-                alerts = data.get('alerts', [])
-        except FileNotFoundError:
-            return JsonResponse({
-                'status': 'error',
-                'message': 'Alerts file not found',
-                'total_alerts': 0
-            }, status=404)
-        except json.JSONDecodeError:
-            return JsonResponse({
-                'status': 'error',
-                'message': 'Invalid alerts file format',
-                'total_alerts': 0
-            }, status=400)
+                return data.get('alerts', [])
+        except Exception as e:
+            logger.error(f"Error loading alerts: {e}")
+            return []
 
-        if not alerts:
-            return JsonResponse({
-                'status': 'no_alerts',
-                'message': 'No alerts found in file',
-                'total_alerts': 0
-            })
+    def _send_alerts_background(self, alerts, tokens, delay):
+        """Send alerts in background thread"""
+        import threading
+        import time
 
-        # Start sequential sending in background thread
-        def send_alerts_thread():
-            tokens = [token.token for token in all_tokens]
-            logger.info(f"Starting sequential alerts to {len(tokens)} tokens with {delay}s delay")
+        def send_alerts():
+            token_list = [token.token for token in tokens]
 
             for i, alert in enumerate(alerts):
                 try:
                     title = alert.get('title', f'Alert {i + 1}')
                     message = alert.get('message', 'Alert message')
 
-                    # Send to all active tokens
+                    # Send to all tokens
                     success, response = send_push_notification_multicast(
-                        tokens,
-                        title,
-                        message,
+                        tokens=token_list,
+                        title=title,
+                        body=message,
                         data={
-                            'alert_index': str(i + 1),
+                            'alert_index': str(i),
                             'sequence_position': str(i + 1),
                             'total_alerts': str(len(alerts))
                         }
                     )
 
                     if success:
-                        logger.info(f"Sent alert {i + 1}/{len(alerts)}: {title}")
+                        logger.info(f"Alert {i + 1} sent successfully")
                     else:
-                        logger.error(f"Failed to send alert {i + 1}/{len(alerts)}: {response}")
+                        logger.error(f"Alert {i + 1} failed: {response}")
 
-                    # Wait before sending next alert (except for the last one)
+                    # Wait before next alert
                     if i < len(alerts) - 1:
                         time.sleep(delay)
 
                 except Exception as e:
                     logger.error(f"Error sending alert {i + 1}: {e}")
-                    continue
 
-            logger.info(f"Completed sending {len(alerts)} alerts to {len(tokens)} tokens")
-
-        # Start background thread
-        thread = threading.Thread(target=send_alerts_thread)
+        thread = threading.Thread(target=send_alerts)
         thread.daemon = True
         thread.start()
-
-        return JsonResponse({
-            'status': 'started',
-            'message': f'Sequential alerts started for {len(all_tokens)} tokens',
-            'total_alerts': len(alerts),
-            'delay_seconds': delay,
-            'active_tokens': len(all_tokens)
-        })
-
-    except json.JSONDecodeError:
-        return JsonResponse({
-            'status': 'error',
-            'message': 'Invalid JSON in request body',
-            'total_alerts': 0
-        }, status=400)
-    except Exception as e:
-        logger.error(f"Error in send_sequential_alerts: {e}")
-        return JsonResponse({
-            'status': 'error',
-            'message': f'Server error: {str(e)}',
-            'total_alerts': 0
-        }, status=500)
-
-
-@require_http_methods(["GET"])
-def get_alerts(request):
-    """Get all available alerts"""
-    alerts = load_alerts()
-    return JsonResponse({'alerts': alerts})
-
-
-@require_http_methods(["GET"])
-def get_stats(request):
-    """Get push notification statistics"""
-    active_tokens = FCMToken.objects.filter(is_active=True).count()
-    total_tokens = FCMToken.objects.count()
-    recent_alerts = AlertLog.objects.filter(alert_type__startswith='push').count()
-
-    return JsonResponse({
-        'active_tokens': active_tokens,
-        'total_tokens': total_tokens,
-        'total_alerts_sent': recent_alerts,
-        'firebase_available': FIREBASE_AVAILABLE,
-        'firebase_status': 'Configured' if FIREBASE_AVAILABLE else 'Not configured'
-    })
