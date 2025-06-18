@@ -2,7 +2,6 @@
 URL configuration for ServerSide project
 """
 
-from django.contrib import admin
 from django.urls import path, include
 from django.conf import settings
 from django.conf.urls.static import static
@@ -27,7 +26,6 @@ def api_status(request):
 
 
 urlpatterns = [
-    path('admin/', admin.site.urls),
 
     # API status endpoint
     path('api/status/', api_status, name='api_status'),

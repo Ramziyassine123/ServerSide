@@ -11,7 +11,6 @@ from websocket_alerts.routing import websocket_urlpatterns
 os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'ServerSide.settings')
 
 
-# Simple middleware that doesn't require authentication
 class NoAuthMiddleware(BaseMiddleware):
     """Middleware that allows all WebSocket connections without authentication"""
 
