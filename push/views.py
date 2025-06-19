@@ -1,10 +1,3 @@
-from rest_framework import viewsets, status
-from rest_framework.decorators import action
-from rest_framework.response import Response
-from rest_framework.permissions import AllowAny
-from rest_framework.decorators import permission_classes
-import logging
-import json
 from .models import FCMToken
 from .serializers import (
     FCMTokenSerializer,
@@ -13,6 +6,14 @@ from .serializers import (
     PushStatsSerializer
 )
 from .firebase import send_push_notification_multicast
+from rest_framework import viewsets, status
+from rest_framework.decorators import action
+from rest_framework.response import Response
+from rest_framework.permissions import AllowAny
+from rest_framework.decorators import permission_classes
+import logging
+import json
+import time
 
 logger = logging.getLogger(__name__)
 
