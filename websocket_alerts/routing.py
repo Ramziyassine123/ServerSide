@@ -1,9 +1,15 @@
-"""
-WebSocket URL routing for alert delivery
-"""
-from django.urls import re_path
-from . import consumers
+# ServerSide/websocket_alerts/routing.py
 
+from channels.routing import ProtocolTypeRouter, URLRouter
+from django.urls import path
+from websocket_alerts.consumers import AlertConsumer
+
+# WebSocket URL patterns - No auth required for performance testing
 websocket_urlpatterns = [
-    re_path(r'ws/alerts/$', consumers.AlertConsumer.as_asgi()),
+    path('ws/alerts/', AlertConsumer.as_asgi()),  # This MUST be exactly 'ws/alerts/'
 ]
+
+# Application routing configuration - Simplified for API-only server
+application = ProtocolTypeRouter({
+    'websocket': URLRouter(websocket_urlpatterns),  # Removed AuthMiddlewareStack
+})

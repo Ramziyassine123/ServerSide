@@ -1,5 +1,6 @@
 """
 Django settings for ServerSide project
+Port: 8001 (Server)
 """
 
 import os
@@ -8,17 +9,19 @@ from pathlib import Path
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 
+SECRET_KEY = 'django-insecure-server-side-8001-performance-testing-key'
 
-SECRET_KEY = 'django-insecure-feq_s^sb)=%@_0!v99iy(8vzypq41jik4f^#7wzqa0nyd$nru7'
-
+# ASGI Configuration for WebSocket support
+ASGI_APPLICATION = 'ServerSide.asgi.application'
 
 DEBUG = True
 
-ALLOWED_HOSTS = ['localhost', '127.0.0.1', '0.0.0.0']
+# Updated ALLOWED_HOSTS for proper server configuration
+ALLOWED_HOSTS = ['localhost', '127.0.0.1', '0.0.0.0', '192.168.1.100']
 
 # Application definition
 INSTALLED_APPS = [
-    'daphne',  # For WebSocket support
+    'daphne',  # For WebSocket support - must be first
     'django.contrib.contenttypes',
     'django.contrib.sessions',
     'django.contrib.messages',
@@ -31,7 +34,7 @@ INSTALLED_APPS = [
     'websocket_alerts',
 ]
 
-# MIDDLEWARE
+# MIDDLEWARE - Order matters for CORS
 MIDDLEWARE = [
     'corsheaders.middleware.CorsMiddleware',
     'django.middleware.security.SecurityMiddleware',
@@ -60,13 +63,12 @@ TEMPLATES = [
 ]
 
 WSGI_APPLICATION = 'ServerSide.wsgi.application'
-ASGI_APPLICATION = 'ServerSide.asgi.application'
 
 # Database
 DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.sqlite3',
-        'NAME': BASE_DIR / 'db.sqlite3',
+        'NAME': BASE_DIR / 'serverside_db.sqlite3',  # Different DB name
     }
 }
 
@@ -79,23 +81,35 @@ TIME_ZONE = 'UTC'
 USE_I18N = True
 USE_TZ = True
 
-# Static files (CSS, JavaScript, Images)
+# Static files configuration
 STATIC_URL = '/static/'
-STATICFILES_DIRS = [
-    BASE_DIR / 'static',
-    ]
+STATICFILES_DIRS = [BASE_DIR / 'static']
 STATIC_ROOT = BASE_DIR / 'staticfiles'
 
 # Media files
 MEDIA_URL = '/media/'
 MEDIA_ROOT = BASE_DIR / 'media'
 
-# Default primary key field type
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
-# CORS settings
-CORS_ALLOW_ALL_ORIGINS = True
+# CORS settings - Allow requests from client (port 8000)
+CORS_ALLOWED_ORIGINS = [
+    "http://localhost:8000",
+    "http://127.0.0.1:8000",
+]
+CORS_ALLOW_ALL_ORIGINS = DEBUG  # Only in development
 CORS_ALLOW_CREDENTIALS = True
+CORS_ALLOWED_HEADERS = [
+    'accept',
+    'accept-encoding',
+    'authorization',
+    'content-type',
+    'dnt',
+    'origin',
+    'user-agent',
+    'x-csrftoken',
+    'x-requested-with',
+]
 
 # Channels configuration for WebSocket
 CHANNEL_LAYERS = {
@@ -127,38 +141,89 @@ REST_FRAMEWORK = {
     'DEFAULT_PAGINATION_CLASS': 'rest_framework.pagination.PageNumberPagination',
     'PAGE_SIZE': 20,
     'DEFAULT_AUTHENTICATION_CLASSES': [],
-    'UNAUTHENTICATED_USER': lambda: None,  # Return None instead of AnonymousUser
+    'UNAUTHENTICATED_USER': lambda: None,
     'UNAUTHENTICATED_TOKEN': None,
 }
 
-# Logging configuration
+# Server Configuration
+SERVER_CONFIG = {
+    'HOST': '127.0.0.1',
+    'PORT': 8001,
+    'NAME': 'ServerSide Performance Testing Server',
+    'WEBSOCKET_URL': 'ws://127.0.0.1:8001/ws/alerts/',
+    'HTTP_BASE_URL': 'http://127.0.0.1:8001',
+    'API_ENDPOINTS': {
+        'websocket': 'ws://127.0.0.1:8001/ws/alerts/',
+        'longpolling': 'http://127.0.0.1:8001/api/poll/alerts/',
+        'push': 'http://127.0.0.1:8001/api/push/',
+        'health': 'http://127.0.0.1:8001/api/status/',
+    }
+}
+
+# Performance Testing Configuration
+PERFORMANCE_TESTING = {
+    'ENABLED': True,
+    'MAX_CONCURRENT_CONNECTIONS': 1000,
+    'WEBSOCKET_TIMEOUT': 30,
+    'LONG_POLLING_TIMEOUT': 30,
+    'ALERTS_FILE': 'alerts.JSON',
+    'CLIENT_URL': 'http://127.0.0.1:8000',  # Client application URL
+}
+
+# Enhanced Logging Configuration
 LOGGING = {
     'version': 1,
     'disable_existing_loggers': False,
+    'formatters': {
+        'verbose': {
+            'format': '{levelname} {asctime} {module} {process:d} {thread:d} {message}',
+            'style': '{',
+        },
+        'simple': {
+            'format': '[{levelname}] {message}',
+            'style': '{',
+        },
+    },
     'handlers': {
+        'file': {
+            'level': 'INFO',
+            'class': 'logging.FileHandler',
+            'filename': BASE_DIR / 'logs' / 'serverside.log',
+            'formatter': 'verbose',
+        },
         'console': {
+            'level': 'INFO',
             'class': 'logging.StreamHandler',
+            'formatter': 'simple',
+        },
+    },
+    'loggers': {
+        'websocket_alerts': {
+            'handlers': ['file', 'console'],
+            'level': 'INFO',
+            'propagate': False,
+        },
+        'longpolling': {
+            'handlers': ['file', 'console'],
+            'level': 'INFO',
+            'propagate': False,
+        },
+        'push': {
+            'handlers': ['file', 'console'],
+            'level': 'INFO',
+            'propagate': False,
+        },
+        'django.channels': {
+            'handlers': ['file', 'console'],
+            'level': 'WARNING',
+            'propagate': False,
         },
     },
     'root': {
         'handlers': ['console'],
-        'level': 'INFO',
-    },
-    'loggers': {
-        'longpolling': {
-            'handlers': ['console'],
-            'level': 'DEBUG',
-            'propagate': False,
-        },
-        'push': {
-            'handlers': ['console'],
-            'level': 'DEBUG',
-            'propagate': False,
-        },
-        'websocket_alerts': {
-            'handlers': ['console'],
-            'level': 'DEBUG',
-            'propagate': False,
-        },
+        'level': 'WARNING',
     },
 }
+
+# Create logs directory if it doesn't exist
+os.makedirs(BASE_DIR / 'logs', exist_ok=True)
