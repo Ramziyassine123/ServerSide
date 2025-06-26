@@ -11,7 +11,10 @@ urlpatterns = [
     path('status/', views.poll_status, name='poll_status'),
     path('simulate/', views.simulate_new_alert, name='simulate_new_alert'),  # For testing
 
-    # NEW: Performance testing endpoints
+    # NEW: Add this line for dynamic alert addition
+    path('add-alert/', views.add_new_alert, name='add_new_alert'),
+
+    # Performance testing endpoints
     path('metrics/', views.get_performance_metrics, name='longpolling_metrics'),
     path('metrics/reset/', views.reset_performance_metrics, name='reset_longpolling_metrics'),
 ]

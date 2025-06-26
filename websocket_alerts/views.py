@@ -10,6 +10,41 @@ import logging
 
 logger = logging.getLogger(__name__)
 
+# Import websocket_metrics at module level to avoid import errors
+try:
+    from .consumers import websocket_metrics
+except ImportError:
+    # Create a dummy metrics object if import fails
+    class DummyMetrics:
+        def __init__(self):
+            self.connections_count = 0
+            self.messages_sent = 0
+            self.messages_received = 0
+
+        def get_real_metrics(self):
+            return {
+                'connection_time_ms': 0,
+                'message_latency_ms': 0,
+                'ping_latency_ms': 0,
+                'latency_min_ms': 0,
+                'latency_max_ms': 0,
+                'latency_p95_ms': 0,
+                'throughput_msg_per_sec': 0,
+                'success_rate_percent': 100,
+                'memory_usage_mb': 0,
+                'cpu_usage_percent': 0,
+                'network_bytes_sent': 0,
+                'network_bytes_received': 0,
+                'error_rate_percent': 0,
+                'reconnection_count': 0,
+                'active_connections': self.connections_count,
+                'total_messages_sent': self.messages_sent,
+                'total_messages_received': self.messages_received
+            }
+
+    websocket_metrics = DummyMetrics()
+    logger.warning("Using dummy WebSocket metrics - consumers module not available")
+
 
 @require_http_methods(["GET"])
 def health_check(request):
@@ -21,25 +56,11 @@ def health_check(request):
             'timestamp': time.time() * 1000,
             'websocket_url': 'ws://127.0.0.1:8001/ws/alerts/',
             'role': 'SERVER',
-            'port': 8001
+            'port': 8001,
+            'active_connections': websocket_metrics.connections_count,
+            'messages_sent': websocket_metrics.messages_sent,
+            'messages_received': websocket_metrics.messages_received,
         }
-
-        # Try to get websocket_metrics safely
-        try:
-            from .consumers import websocket_metrics
-            health_status.update({
-                'active_connections': websocket_metrics.connections_count,
-                'messages_sent': websocket_metrics.messages_sent,
-                'messages_received': websocket_metrics.messages_received,
-            })
-        except ImportError:
-            # If websocket_metrics not available, use defaults
-            health_status.update({
-                'active_connections': 0,
-                'messages_sent': 0,
-                'messages_received': 0,
-                'metrics_note': 'websocket_metrics not available'
-            })
 
         # Check system resources
         try:
@@ -151,8 +172,31 @@ def reset_metrics(request):
     try:
         # Reset global metrics
         global websocket_metrics
-        from .consumers import RealTimeWebSocketMetrics
-        websocket_metrics = RealTimeWebSocketMetrics()
+        try:
+            from .consumers import RealTimeWebSocketMetrics
+            websocket_metrics = RealTimeWebSocketMetrics()
+        except ImportError:
+            # If import fails, create dummy metrics
+            class DummyMetrics:
+                def __init__(self):
+                    self.connections_count = 0
+                    self.messages_sent = 0
+                    self.messages_received = 0
+
+                def get_real_metrics(self):
+                    return {
+                        'connection_time_ms': 0, 'message_latency_ms': 0, 'ping_latency_ms': 0,
+                        'latency_min_ms': 0, 'latency_max_ms': 0, 'latency_p95_ms': 0,
+                        'throughput_msg_per_sec': 0, 'success_rate_percent': 100,
+                        'memory_usage_mb': 0, 'cpu_usage_percent': 0,
+                        'network_bytes_sent': 0, 'network_bytes_received': 0,
+                        'error_rate_percent': 0, 'reconnection_count': 0,
+                        'active_connections': self.connections_count,
+                        'total_messages_sent': self.messages_sent,
+                        'total_messages_received': self.messages_received
+                    }
+
+            websocket_metrics = DummyMetrics()
 
         return JsonResponse({
             'status': 'success',
