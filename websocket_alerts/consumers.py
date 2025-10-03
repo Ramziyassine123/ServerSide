@@ -403,7 +403,6 @@ class AlertConsumer(AsyncWebsocketConsumer):
         try:
             alerts = await self.load_alerts()
 
-            # Use fewer alerts for performance testing
             alerts_to_send = alerts[:alert_count] if alerts else []
 
             # Generate default alerts if none available

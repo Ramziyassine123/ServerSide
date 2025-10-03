@@ -10,7 +10,7 @@ from django.urls import path
 # Set the Django settings module
 os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'ServerSide.settings')
 
-# Import Django ASGI application early to ensure Django is setup
+# Import Django ASGI application early to ensure Django is set up
 django_asgi_app = get_asgi_application()
 
 # Import WebSocket consumer after Django setup
